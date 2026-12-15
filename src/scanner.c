@@ -84,12 +84,6 @@ static inline void reset_heredoc(Heredoc *heredoc) {
     reset_string(&heredoc->delimiter);
 }
 
-static inline void reset(Scanner *scanner) {
-    for (uint32_t i = 0; i < scanner->heredocs.size; i++) {
-        reset_heredoc(array_get(&scanner->heredocs, i));
-    }
-}
-
 static unsigned serialize(Scanner *scanner, char *buffer) {
     uint32_t size = 0;
 
@@ -119,14 +113,13 @@ static unsigned serialize(Scanner *scanner, char *buffer) {
 }
 
 static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
-    if (length == 0) {
-        reset(scanner);
-    } else {
+    uint32_t heredoc_count = 0;
+    if (length > 0) {
         uint32_t size = 0;
         scanner->last_glob_paren_depth = buffer[size++];
         scanner->ext_was_in_double_quote = buffer[size++];
         scanner->ext_saw_outside_quote = buffer[size++];
-        uint32_t heredoc_count = (unsigned char)buffer[size++];
+        heredoc_count = (unsigned char)buffer[size++];
         for (uint32_t i = 0; i < heredoc_count; i++) {
             Heredoc *heredoc = NULL;
             if (i < scanner->heredocs.size) {
@@ -151,6 +144,18 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
             }
         }
         assert(size == length);
+    }
+
+    // The restored state holds exactly the first heredoc_count here-documents,
+    // and an empty state holds none. Drop any others the scanner still has
+    // from a later state, so that each restore costs no more than the state
+    // it restores and the list cannot grow without bound when serialize
+    // overflows.
+    while (scanner->heredocs.size > heredoc_count) {
+        Heredoc *heredoc = array_back(&scanner->heredocs);
+        array_delete(&heredoc->current_leading_word);
+        array_delete(&heredoc->delimiter);
+        array_pop(&scanner->heredocs);
     }
 }
 

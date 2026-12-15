@@ -778,6 +778,44 @@ OUTER
       (heredoc_end))))
 
 ==========================================
+Two quoted heredocs pending on one line
+==========================================
+
+cat <<'EOF' && one | two | three <<'EOF'
+first body
+EOF
+$HOME and $(echo second body)
+EOF
+
+---
+
+(program
+  (redirected_statement
+    body: (command
+      name: (command_name
+        (word)))
+    redirect: (heredoc_redirect
+      (heredoc_start)
+      right: (pipeline
+        (command
+          name: (command_name
+            (word)))
+        (redirected_statement
+          body: (pipeline
+            (command
+              name: (command_name
+                (word)))
+            (command
+              name: (command_name
+                (word))))
+          redirect: (heredoc_redirect
+            (heredoc_start)
+            (heredoc_body)
+            (heredoc_end))))
+      (heredoc_body)
+      (heredoc_end))))
+
+==========================================
 Herestrings
 ==========================================
 
